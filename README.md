@@ -1,5 +1,11 @@
 # Public CDN Worker
 
+[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-orange?logo=cloudflare)](#go-online)
+[![Storage: public HTTPS](https://img.shields.io/badge/Storage-Public_HTTPS-007ec6)](#1-check-one-file)
+[![Tested with Node.js 22 and 24](https://img.shields.io/badge/Node.js-22_%7C_24-43853d?logo=nodedotjs&logoColor=white)](#development)
+[![Wrangler 4](https://img.shields.io/badge/Wrangler-4-f48120)](package.json)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
 Serve **images, videos and public files** from your own domain with Cloudflare Workers. Keep your files where they are. The Worker reads them from storage and can reuse a cached copy for the next visitor.
 
 For example, a photo stored at `https://storage.example.com/files/images/lake.jpg` becomes available at `https://cdn.example.com/images/lake.jpg`.
