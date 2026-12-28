@@ -1,10 +1,13 @@
 {
   "name": "public-cdn-worker",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
+  "author": "Slym B. (https://github.com/slymb)",
   "license": "Apache-2.0",
   "scripts": {
+    "demo": "node demo/build.mjs",
+    "test": "node --test tests/*.test.mjs",
     "dev": "wrangler dev --config wrangler.toml",
     "prod:offline": "wrangler dev --local --config wrangler.toml",
     "prod:local": "wrangler dev --remote --config wrangler.toml",

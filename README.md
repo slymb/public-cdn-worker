@@ -1,192 +1,132 @@
-# public-cdn-worker
+# Public CDN Worker
 
-**CDN Worker with hotlink protection** for public buckets (Backblaze B2 / S3).
+Serve files from your own domain with Cloudflare Workers. A visitor opens a link like `https://cdn.example.com/photo.jpg`. The Worker retrieves the file from your storage and can cache it for the next visitor.
 
-[![Deploy to Cloudflare](https://img.shields.io/badge/Deploy-Cloudflare-orange?logo=cloudflare)](https://dash.cloudflare.com)
-[![Runtime Dependencies](https://img.shields.io/badge/Runtime%20dependencies-0-green)](https://github.com/slymb/public-cdn-worker)
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](./LICENSE)
-[![Maintained by Slym B.](https://img.shields.io/badge/Maintained%20by-Slym%20B.-111111)](https://github.com/slymb)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/slymb/public-cdn-worker)
+Use it for images, videos or app downloads. You still need somewhere to store the files. **Only use a folder or bucket containing files anyone may download.**
 
----
+[Try it locally](#try-it-locally) · [Go online](#go-online) · [Share an app](#share-an-app) · [Troubleshooting](#troubleshooting)
 
-<p align="center">
-  <img src="./slymb-public-cdn-worker.webp" alt="public-cdn-worker hotlink protection overview" width="100%">
-</p>
+![Public CDN Worker](./slymb-public-cdn-worker.webp)
 
-## Features
+## Try it locally
 
-- **Hotlink protection** : domain-based, subdomain wildcard auto
-- **Anti-bot UA** : blocks curl, python, scrapy, etc.
-- **Media wrapper** : anti-right-click, anti-drag, anti-save on direct access
-- **Image optimization** : WebP auto, configurable quality, max width
-- **Custom errors** : styled 403/404 pages with Ray ID
-- **SEO-friendly** : Google, Bing, DuckDuckGo, social media bots always allowed
-- **Zero runtime dependency** : single Worker file, Wrangler only for deployment
+**Interactive demo · English / Français**
 
----
+If your ZIP includes `dist/demo.html`, open it directly in your browser. Select **FR** or **EN**, choose an update feed and test resuming a download. The demo uses the package version at build time. Storage is simulated. No Cloudflare account or credentials are required.
 
-## Setup
+To generate the same demo from source, follow these steps.
 
-This repository is a Cloudflare Worker project designed for Wrangler and Cloudflare Workers Builds.
+1. Install [Node.js](https://nodejs.org/) 22 or 24. It includes npm.
+2. On GitHub, choose **Code → Download ZIP** and unzip the file.
+3. Open a terminal in the folder containing `package.json`. Run this command.
 
-```bash
-npm install
-npm run dev
+```sh
+npm run demo
+```
+
+Open `dist/demo.html`. The [demo](demo/) uses the current Worker and runs offline. To run the automated tests too, use the following command.
+
+```sh
+npm test
+```
+
+Look for **fail 0** near the end. The tests use sample files in memory. Nothing is published.
+
+## Go online
+
+You need a Cloudflare account, a domain managed by Cloudflare and a public HTTPS folder. Check your provider's pricing before deploying.
+
+### 1. Check one file
+
+Put a small text file named `test.txt` in your storage. Write `CDN OK` inside. Open its public link in a private browser window. You should see those words without signing in.
+
+| If your file opens here | Use this value for B2_ENDPOINT |
+| --- | --- |
+| `https://storage.example.com/files/test.txt` | `https://storage.example.com/files` |
+
+Replace the example with your own address. Leave off the filename and the final slash. Use the storage address, never the address of the Worker itself.
+
+### 2. Prepare the Worker
+
+In the same terminal, run these two commands, one at a time.
+
+```sh
+npm ci
 npm run check
+```
+
+The first installs the project tools. The second checks the build without deploying it. Look for `--dry-run: exiting now`.
+
+### 3. Deploy to your account
+
+Open `wrangler.toml` and give `name` a unique value. Reusing an existing Worker name can replace that Worker. Keep the other settings.
+
+When you are ready to publish, sign in and check the account shown by Wrangler.
+
+```sh
+npx wrangler login
+npx wrangler whoami
+```
+
+If the account is correct, deploy the Worker.
+
+```sh
 npm run deploy
 ```
 
-Configure runtime values in Cloudflare Dashboard, not in `wrangler.toml`.
+### 4. Connect your storage and domain
 
-`wrangler.toml` intentionally uses `keep_vars = true` and no `[vars]` section. This prevents automatic deploys from overwriting variables created in the Cloudflare Dashboard.
+In Cloudflare, open **Workers & Pages**, select your Worker and open **Settings**.
 
-Set secrets from Cloudflare Dashboard or Wrangler:
+1. Under **Variables and Secrets**, add a **Secret** named `B2_ENDPOINT`. Paste the storage address from step 1 and deploy the change. [Cloudflare secret guide](https://developers.cloudflare.com/workers/configuration/secrets/)
+2. Under **Domains & Routes**, choose **Add → Custom Domain**. Enter an unused subdomain such as `cdn.example.com` and confirm. This project disables the default `workers.dev` address. [Cloudflare domain guide](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/)
+3. Once the domain is active, open `https://cdn.example.com/test.txt` using your subdomain. Seeing **CDN OK** confirms the complete path works.
 
-```bash
-npx wrangler secret put B2_ENDPOINT
-npx wrangler secret put SIGNING_SECRET
-```
+Other files now use the same path as in storage. For example, `images/photo.jpg` becomes `https://cdn.example.com/images/photo.jpg`.
 
-`SIGNING_SECRET` is required only when `REQUIRE_SIGNED_URLS = "true"`.
+## Share an app
 
-Cloudflare can also deploy this repository from its Git integration.
+1. Upload a signed build with a unique filename, such as `My-App-<version>-arm64-mac.zip`. Never replace an existing build under the same name. Full downloads may stay cached for seven days.
+2. Download it from your CDN and verify the signature. Point the feed only to the current build.
+3. Use your updater's tools to generate the update feed. This small file tells the app which version to download. Check that the download link points to your CDN, then upload the feed **last**.
 
-Local test commands:
+The Worker asks storage for a fresh copy of `appcast.xml`, `appcast-*.xml`, `latest.yml` and `latest-*.yml` on each request. Other names may be cached. Your updater handles signing and installation.
 
-```bash
-npm run prod:offline
-npm run prod:local
-```
+Downloads can resume when storage supports a single byte range. Supported extensions are ZIP, DMG, PKG, APK, MSI, EXE, AppImage, DEB, RPM and TAR.GZ. Requests for multiple ranges return HTTP 400.
 
-- `prod:offline` runs the Worker locally with the local runtime. External bucket fetches leave from your machine.
-- `prod:local` runs with Cloudflare remote mode. External bucket fetches leave from Cloudflare and are closer to production behavior.
-- `npm run check` performs a Wrangler dry run without deploying.
+## Optional settings
 
-Recommended Workers Builds settings:
+Start with the single secret above. Add settings only as you need them. [See the examples](.env.example). Keep real values out of Git.
 
-```text
-Install command: npm ci
-Build command: leave empty
-Deploy command: npm run deploy
-```
+| Goal | Setting |
+| --- | --- |
+| Limit which websites can embed media | Set `ALLOWED_DOMAINS` to hostnames separated by commas, without `https://`. Test from a page on your site. |
+| Resize images | Set `MAX_WIDTH` in pixels and `IMAGE_QUALITY` from 1 to 100. Image transformations depend on your Cloudflare setup. |
+| Remove a folder from incoming paths | `CDN_PREFIX=/app` maps `/app/file.zip` to `/file.zip`. It leaves `/app-beta/file.zip` alone. |
+| Customize errors | Set `SITE_NAME`, `SITE_URL`, `ERROR_TITLE` or `ERROR_MESSAGE`. |
 
-For Git-based auto-deploys, create the Dashboard variables before the first production deploy when possible. If the first deploy already happened, add the variables in the Dashboard, then redeploy. Future deploys will preserve them because `keep_vars = true` is enabled.
+Media filters discourage unwanted embedding. They cannot prevent copying or make downloads private. Direct storage links remain accessible.
 
-The repository does not contain production domains, bucket URLs, tokens, or secrets. Runtime configuration belongs in the Cloudflare Dashboard.
+<details>
+<summary>Signed media links for developers</summary>
 
----
+Enable `REQUIRE_SIGNED_URLS=true` only after your server can generate the links. Store `SIGNING_SECRET` as a separate secret. Never put it in browser code.
 
-## Environment Variables
+Sign the pathname and sorted query string including `exp` (expiry in Unix seconds) and excluding `sig`. Use HMAC-SHA256 and append its hexadecimal digest as `sig`. For example, the input could be `/images/photo.jpg?exp=1893456000&w=1200`. These links apply to media, not installers.
 
-| Variable | Type | Description | Required |
-|----------|------|-------------|----------|
-| `B2_ENDPOINT` | Secret | Source bucket URL | yes |
-| `ALLOWED_DOMAINS` | Plain text | Allowed domains, comma-separated | yes |
-| `BLOCK_DIRECT_MEDIA_ACCESS` | Plain text | Block direct media navigation outside allowed domains | recommended |
-| `BLOCK_CROSS_SITE_NO_REFERRER` | Plain text | Block cross-site hotlink without referer | recommended |
-| `BLOCK_SUSPICIOUS_MEDIA_REQUESTS` | Plain text | Block suspicious media requests | recommended |
-| `BLOCK_MEDIA_INDEXING` | Plain text | Add X-Robots-Tag noindex on media | recommended |
-| `BLOCK_EMPTY_UA` | Plain text | Block empty User-Agents | recommended |
-| `BLOCKED_USER_AGENTS` | Plain text | Blocked UA keywords, comma-separated | recommended |
-| `USE_MEDIA_WRAPPER` | Plain text | Anti-click wrapper on direct access | optional |
-| `ENABLE_WEBP` | Plain text | Convert to WebP if supported | optional |
-| `IMAGE_QUALITY` | Plain text | JPEG/WebP quality, 1-100 | optional |
-| `MAX_WIDTH` | Plain text | Max width in pixels | optional |
-| `MAIN_SITE_DOMAIN` | Plain text | Main site domain | optional |
-| `SITE_NAME` | Plain text | Site name, error footer | optional |
-| `SITE_URL` | Plain text | Site URL, error footer | optional |
-| `REQUIRE_SIGNED_URLS` | Plain text | Require HMAC signed media URLs | optional |
-| `SIGNING_SECRET` | Secret | HMAC secret for signed URLs | only if signed URLs are enabled |
-| `SIGNATURE_PARAM` | Plain text | Signature query parameter | optional |
-| `EXPIRES_PARAM` | Plain text | Expiration query parameter | optional |
-| `CDN_PREFIX` | Plain text | Optional URL prefix | optional |
-| `ERROR_TITLE` | Plain text | Custom error page title | optional |
-| `ERROR_MESSAGE` | Plain text | Custom error page message | optional |
+</details>
 
----
+## Troubleshooting
 
-## Example Configuration
+| What you see | First thing to check |
+| --- | --- |
+| `npm` is missing | Install Node.js, then reopen the terminal. |
+| `package.json` is missing | Open the unzipped folder that contains that file. |
+| No public URL | Check that the custom domain is active on the correct Worker. |
+| 404 or 502 | Open the original file link. Check spelling, capitalization and the storage address. |
+| 403 on a photo | Try `test.txt` first. Media rules may block a direct visit. |
+| An older build | Check the feed name and use a new filename for each build. |
 
-```
-ALLOWED_DOMAINS=example.com,www.example.com
-BLOCK_DIRECT_MEDIA_ACCESS=true
-BLOCK_CROSS_SITE_NO_REFERRER=true
-BLOCK_SUSPICIOUS_MEDIA_REQUESTS=true
-BLOCK_MEDIA_INDEXING=true
-BLOCK_EMPTY_UA=true
-BLOCKED_USER_AGENTS=python,requests,curl,wget,axios,scrapy,craw
-USE_MEDIA_WRAPPER=true
-ENABLE_WEBP=true
-IMAGE_QUALITY=50
-MAX_WIDTH=1200
-REQUIRE_SIGNED_URLS=false
-SITE_NAME=MySite
-SITE_URL=https://example.com
-```
+By [Slym B.](https://github.com/slymb) · [Bluesky](https://bsky.app/profile/slymb.fr) · [LinkedIn](https://linkedin.com/in/slym)
 
-`B2_ENDPOINT` must be configured as a secret, not plain text.
-
-## Signed URLs
-
-When `REQUIRE_SIGNED_URLS=true`, each media request must include:
-
-- `exp`: Unix timestamp in seconds
-- `sig`: HMAC-SHA256 hex signature
-
-The signature payload is:
-
-```text
-pathname?sorted_query_without_sig
-```
-
-Example payload:
-
-```text
-/images/photo.jpg?exp=1893456000&w=1200
-```
-
-The Worker removes `sig` and `exp` before forwarding the request to the origin bucket.
-
-## Security Notes
-
-JavaScript returned to the browser is always visible in DevTools. The anti-click wrapper is only a friction layer, not a security boundary.
-
-Actual protection is enforced at the Worker level:
-
-- allowed domain checks
-- suspicious media request blocking
-- direct media navigation blocking outside allowed domains
-- optional signed URLs
-- HTTPS-only origin endpoint
-- path traversal rejection
-- strict wrapper CSP
-- no secret forwarded to the origin
-
----
-
-## How It Works
-
-```
-Request → UA Check → Hotlink Check → Cache Lookup → Bucket Fetch → Response
-                                    ↓                ↓
-                              Cache Hit →      Image Optimize (optional)
-                              Return cached     Security Headers
-```
-
-- **Direct navigation** (new tab, pasted URL) to a media file returns an anti-click wrapper
-- **Allowed referer/origin** : content served normally
-- **Disallowed referer/origin** : returns 404
-- **Search engine bots** : always allowed through
-
----
-
-## Support
-
-- **Issues:** [GitHub Issues](https://github.com/slymb/public-cdn-worker/issues)
-- **Sponsor:** [GitHub Sponsors](https://github.com/sponsors/slymb)
-- **Support the project:** [Buy Me a Coffee](https://buymeacoffee.com/slym)
-
-## License
-
-This project is licensed under the [Apache License 2.0](./LICENSE).
+[Report a problem](https://github.com/slymb/public-cdn-worker/issues) · [Sponsor](https://github.com/sponsors/slymb) · [Buy Me a Coffee](https://buymeacoffee.com/slym) · [Apache 2.0](./LICENSE)

@@ -1,6 +1,6 @@
 /**
  * public-cdn-worker
- * Protected media delivery for public buckets.
+ * Protected media delivery for public storage.
  * Author: Slym B.
  * Repository: https://github.com/slymb/public-cdn-worker
  * License: Apache-2.0
@@ -52,7 +52,9 @@ export default {
       return generateErrorResponse(env, request, 'forbidden');
     }
 
-    if (!isValidOriginEndpoint(env.B2_ENDPOINT)) {
+    const base = (env.ORIGIN_MODE ?? 'public') === 'public' && isValidOriginEndpoint(env.B2_ENDPOINT)
+      ? env.B2_ENDPOINT : null;
+    if (!base) {
       return generateErrorResponse(env, request, 'error');
     }
 
@@ -127,10 +129,10 @@ export default {
 
     let cleanPath = url.pathname;
     if (env.CDN_PREFIX) {
-      const prefix = env.CDN_PREFIX.startsWith('/') ? env.CDN_PREFIX : '/' + env.CDN_PREFIX;
-      if (cleanPath.startsWith(prefix)) {
-        cleanPath = cleanPath.substring(prefix.length);
-        if (!cleanPath.startsWith('/')) cleanPath = '/' + cleanPath;
+      const prefix = '/' + env.CDN_PREFIX.replace(/^\/+|\/+$/g, '');
+      // A prefix is a directory. "/app" must not rewrite "/app-beta" or "/app-12.zip".
+      if (prefix !== '/' && (cleanPath === prefix || cleanPath.startsWith(prefix + '/'))) {
+        cleanPath = cleanPath.slice(prefix.length) || '/';
       }
     }
 
@@ -139,25 +141,61 @@ export default {
       return generate404Response(request);
     }
 
-    const sourceUrl = `${env.B2_ENDPOINT}${safePath}${buildForwardedSearch(url, env)}`;
+    const archive = /\.(zip|dmg|pkg|apk|msi|exe|appimage|deb|rpm|tar\.gz)$/i.test(safePath);
+    const range = archive && request.method === 'GET' && request.headers.get('Range');
+    const headers = new Headers();
+    if (range) {
+      // Only single byte ranges. Never forward cookies or client authorization.
+      if (!/^bytes=(?:\d+-\d*|-\d+)$/i.test(range)) {
+        return new Response(null, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+      }
+      headers.set('Range', range);
+      if (request.headers.has('If-Range')) headers.set('If-Range', request.headers.get('If-Range'));
+    }
+    const readOrigin = async (options) => {
+      const sourceUrl = base + safePath + buildForwardedSearch(url, env);
+      return fetch(sourceUrl, archive ? { method: request.method, headers, cache: 'no-store', redirect: 'manual' } : options);
+    };
+
+    // Release manifests change in place, even when the channel name is stable.
+    if (/\/(?:appcast(?:-[\w.-]+)?\.xml|latest(?:-[\w.-]+)?\.yml)$/i.test(safePath)) {
+      try {
+        const feed = await readOrigin({
+          method: request.method,
+          cache: 'no-store',
+          redirect: 'manual'
+        });
+        if (feed.status !== 200) {
+          return generateErrorResponse(env, request, feed.status === 404 ? 'notfound' : 'error');
+        }
+        const result = applySecurityHeaders(feed, env, false);
+        result.headers.set('Cache-Control', 'no-store');
+        return result;
+      } catch {
+        return generateErrorResponse(env, request, 'error');
+      }
+    }
 
     const cache = caches.default;
     const quality = parseImageQuality(env.IMAGE_QUALITY, 50);
     const maxWidth = parsePositiveInt(env.MAX_WIDTH);
     const requestedFormat = getRequestedFormat(request, env.ENABLE_WEBP !== 'false');
     const cacheKeyUrl = buildCacheKeyUrl(url, {
-      version: '2',
+      version: hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(
+        JSON.stringify(['public', base, safePath, null])
+      ))),
       format: requestedFormat,
       quality,
       width: maxWidth
     });
     const cacheKey = new Request(cacheKeyUrl, request);
-    let response = await cache.match(cacheKey);
+    const cacheable = request.method === 'GET' && !request.headers.has('Range');
+    let response = cacheable ? await cache.match(cacheKey) : null;
 
     if (!response) {
       try {
         const acceptsWebp = requestedFormat === 'webp';
-        const shouldOptimize = reqMeta.isLikelyImage && !isSvgPath(url.pathname);
+        const shouldOptimize = !archive && reqMeta.isLikelyImage && !isSvgPath(url.pathname);
         const imageOptions = shouldOptimize
           ? buildImageOptions({
               quality,
@@ -167,7 +205,7 @@ export default {
             })
           : null;
 
-        response = await fetch(sourceUrl, {
+        response = await readOrigin({
           cf: {
             cacheTtl: 604800,
             cacheEverything: true,
@@ -176,7 +214,7 @@ export default {
         });
 
         if (!response.ok && imageOptions) {
-          const rawResponse = await fetch(sourceUrl, {
+          const rawResponse = await readOrigin({
             cf: { cacheTtl: 604800, cacheEverything: true }
           });
           if (rawResponse.ok) {
@@ -184,6 +222,15 @@ export default {
           }
         }
 
+        if (range && response.status === 416) {
+          const result = new Headers({ 'Cache-Control': 'no-store' });
+          const size = response.headers.get('Content-Range');
+          if (size && /^bytes \*\/\d+$/.test(size)) result.set('Content-Range', size);
+          return new Response(null, { status: 416, headers: result });
+        }
+        if (archive && response.ok && response.status !== 200 && !(range && response.status === 206)) {
+          return generateErrorResponse(env, request, 'error');
+        }
         if (!response.ok) {
           const errorType = response.status === 404 ? 'notfound' : 'error';
           return generateErrorResponse(env, request, errorType);
@@ -194,14 +241,22 @@ export default {
 
         response = applySecurityHeaders(response, env, isMedia);
 
+        if (archive) {
+          response.headers.delete('Set-Cookie');
+          if (range) response.headers.set('Cache-Control', 'no-store');
+        }
+
         if (imageOptions?.format === 'webp') {
           response.headers.set('Vary', 'Accept');
         }
 
-        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        if (cacheable && response.status === 200) {
+          ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        }
 
       } catch (error) {
-        response = await fetch(sourceUrl, {
+        if (archive) return generateErrorResponse(env, request, 'error');
+        response = await readOrigin({
           cf: { cacheTtl: 604800, cacheEverything: true }
         });
 
@@ -214,7 +269,9 @@ export default {
         const isMedia = contentType.startsWith('image/') || contentType.startsWith('video/');
 
         response = applySecurityHeaders(response, env, isMedia);
-        ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        if (cacheable && response.status === 200) {
+          ctx.waitUntil(cache.put(cacheKey, response.clone()));
+        }
       }
     }
 
@@ -484,6 +541,10 @@ function parseImageQuality(value, fallback) {
   return Math.min(100, Math.max(1, parsed));
 }
 
+function hex(bytes) {
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function isValidOriginEndpoint(value) {
   if (!value) return false;
   try {
@@ -579,18 +640,19 @@ function buildSignaturePayload(url, signatureParam) {
 }
 
 async function hmacSha256Hex(secret, payload) {
+  return hex(await hmacBytes(secret, payload));
+}
+
+async function hmacBytes(secret, payload) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey(
     'raw',
-    encoder.encode(secret),
+    typeof secret === 'string' ? encoder.encode(secret) : secret,
     { name: 'HMAC', hash: 'SHA-256' },
     false,
     ['sign']
   );
-  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(payload));
-  return [...new Uint8Array(signature)]
-    .map(byte => byte.toString(16).padStart(2, '0'))
-    .join('');
+  return crypto.subtle.sign('HMAC', key, encoder.encode(payload));
 }
 
 function timingSafeEqualHex(left, right) {
