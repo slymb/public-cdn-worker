@@ -4,10 +4,16 @@ All notable public changes to this project are documented in this file.
 
 This project follows semantic versioning.
 
+## [1.1.1] - 2026-12-28
+
+- Open the bilingual offline demo directly from the extracted source archive.
+- Try image, video and text delivery, caching, domain restrictions and resumable downloads.
+- Document the default media setup and add regression tests for images, videos and files.
+
 ## [1.1.0] - 2026-12-27
 
 - Add an offline demo in English and French to test download resumption with the current package version.
-- Refresh Sparkle appcasts and latest YAML update feeds on every request and isolate cached objects by origin and path.
+- Refresh supported update feeds on every request and isolate cached files by origin and path.
 - Match directory prefixes on whole segments so hyphenated paths stay intact.
 - Support single-range installer downloads and local tests with simulated storage.
 

@@ -1,40 +1,26 @@
 # Public CDN Worker
 
-Serve files from your own domain with Cloudflare Workers. A visitor opens a link like `https://cdn.example.com/photo.jpg`. The Worker retrieves the file from your storage and can cache it for the next visitor.
+Serve **images, videos and public files** from your own domain with Cloudflare Workers. Keep your files where they are. The Worker reads them from storage and can reuse a cached copy for the next visitor.
 
-Use it for images, videos or app downloads. You still need somewhere to store the files. **Only use a folder or bucket containing files anyone may download.**
+For example, a photo stored at `https://storage.example.com/files/images/lake.jpg` becomes available at `https://cdn.example.com/images/lake.jpg`.
 
-[Try it locally](#try-it-locally) · [Go online](#go-online) · [Share an app](#share-an-app) · [Troubleshooting](#troubleshooting)
+[Try the demo](#try-the-demo) · [Connect your storage](#go-online) · [Show media on a website](#show-media-on-a-website) · [Settings](#optional-settings) · [Troubleshooting](#troubleshooting)
 
-![Public CDN Worker](./slymb-public-cdn-worker.webp)
+![Public CDN Worker with optional media access rules](./slymb-public-cdn-worker.webp)
 
-## Try it locally
+## Try the demo
 
-**Interactive demo · English / Français**
+1. On GitHub, choose **Code → Download ZIP** and extract the archive.
+2. Open the **dist** folder and double-click **demo.html**.
+3. Choose **EN** or **FR**. Start with the image and click **Test the cache**. The second request uses the cached copy.
 
-If your ZIP includes `dist/demo.html`, open it directly in your browser. Select **FR** or **EN**, choose an update feed and test resuming a download. The demo uses the package version at build time. Storage is simulated. No Cloudflare account or credentials are required.
+Select **Video** to play a short clip, **Document** to read a text file or **Domain access** to compare two websites requesting the same image. You can also try resuming a ZIP download or refreshing an update feed.
 
-To generate the same demo from source, follow these steps.
-
-1. Install [Node.js](https://nodejs.org/) 22 or 24. It includes npm.
-2. On GitHub, choose **Code → Download ZIP** and unzip the file.
-3. Open a terminal in the folder containing `package.json`. Run this command.
-
-```sh
-npm run demo
-```
-
-Open `dist/demo.html`. The [demo](demo/) uses the current Worker and runs offline. To run the automated tests too, use the following command.
-
-```sh
-npm test
-```
-
-Look for **fail 0** near the end. The tests use sample files in memory. Nothing is published.
+The demo runs the Worker in your browser with local sample files and a simulated cache. No account, installation or internet connection is needed after extraction. The displayed addresses are examples.
 
 ## Go online
 
-You need a Cloudflare account, a domain managed by Cloudflare and a public HTTPS folder. Check your provider's pricing before deploying.
+You need a Cloudflare account, a domain managed by Cloudflare, Node.js 22 or 24 and a public HTTPS storage folder. **Only use a folder containing files anyone may download.** Check your provider's pricing before deploying.
 
 ### 1. Check one file
 
@@ -48,7 +34,7 @@ Replace the example with your own address. Leave off the filename and the final 
 
 ### 2. Prepare the Worker
 
-In the same terminal, run these two commands, one at a time.
+Open a terminal in the extracted folder containing `package.json`. Run these commands one at a time.
 
 ```sh
 npm ci
@@ -84,15 +70,17 @@ In Cloudflare, open **Workers & Pages**, select your Worker and open **Settings*
 
 Other files now use the same path as in storage. For example, `images/photo.jpg` becomes `https://cdn.example.com/images/photo.jpg`.
 
-## Share an app
+## Show media on a website
 
-1. Upload a signed build with a unique filename, such as `My-App-<version>-arm64-mac.zip`. Never replace an existing build under the same name. Full downloads may stay cached for seven days.
-2. Download it from your CDN and verify the signature. Point the feed only to the current build.
-3. Use your updater's tools to generate the update feed. This small file tells the app which version to download. Check that the download link points to your CDN, then upload the feed **last**.
+Put an image and a video in your storage folder. Use their paths in your HTML, replacing the example domain with yours.
 
-The Worker asks storage for a fresh copy of `appcast.xml`, `appcast-*.xml`, `latest.yml` and `latest-*.yml` on each request. Other names may be cached. Your updater handles signing and installation.
+```html
+<img src="https://cdn.example.com/images/lake.jpg" alt="Mountain lake">
+<video src="https://cdn.example.com/videos/sunset.mp4" controls></video>
+<a href="https://cdn.example.com/docs/guide.pdf">Read the guide</a>
+```
 
-Downloads can resume when storage supports a single byte range. Supported extensions are ZIP, DMG, PKG, APK, MSI, EXE, AppImage, DEB, RPM and TAR.GZ. Requests for multiple ranges return HTTP 400.
+With only `B2_ENDPOINT` configured, the Worker serves media and files without a domain allowlist or signed links. Keep the same folders and filenames, including hyphens. Successful files can stay cached for seven days. Give a replacement file a new name if visitors need to see it immediately.
 
 ## Optional settings
 
@@ -102,7 +90,9 @@ Start with the single secret above. Add settings only as you need them. [See the
 | --- | --- |
 | Limit which websites can embed media | Set `ALLOWED_DOMAINS` to hostnames separated by commas, without `https://`. Test from a page on your site. |
 | Resize images | Set `MAX_WIDTH` in pixels and `IMAGE_QUALITY` from 1 to 100. Image transformations depend on your Cloudflare setup. |
-| Remove a folder from incoming paths | `CDN_PREFIX=/app` maps `/app/file.zip` to `/file.zip`. It leaves `/app-beta/file.zip` alone. |
+| Remove a folder from incoming paths | `CDN_PREFIX=/media` maps `/media/lake.jpg` to `/lake.jpg`. It leaves `/media-hd/lake.jpg` alone. |
+| Display media on its own page | Set `USE_MEDIA_WRAPPER=true` to show a viewer for direct visits. |
+| Ask search engines to skip media | Set `BLOCK_MEDIA_INDEXING=true`. |
 | Customize errors | Set `SITE_NAME`, `SITE_URL`, `ERROR_TITLE` or `ERROR_MESSAGE`. |
 
 Media filters discourage unwanted embedding. They cannot prevent copying or make downloads private. Direct storage links remain accessible.
@@ -112,7 +102,18 @@ Media filters discourage unwanted embedding. They cannot prevent copying or make
 
 Enable `REQUIRE_SIGNED_URLS=true` only after your server can generate the links. Store `SIGNING_SECRET` as a separate secret. Never put it in browser code.
 
-Sign the pathname and sorted query string including `exp` (expiry in Unix seconds) and excluding `sig`. Use HMAC-SHA256 and append its hexadecimal digest as `sig`. For example, the input could be `/images/photo.jpg?exp=1893456000&w=1200`. These links apply to media, not installers.
+Sign the pathname and sorted query string including `exp` (expiry in Unix seconds) and excluding `sig`. Use HMAC-SHA256 and append its hexadecimal digest as `sig`. For example, the input could be `/images/photo.jpg?exp=1893456000&w=1200`. These links apply to images and videos.
+
+</details>
+
+<details>
+<summary>Downloads and application updates</summary>
+
+Downloads can resume when storage supports a single byte range. Supported extensions are ZIP, DMG, PKG, APK, MSI, EXE, AppImage, DEB, RPM and TAR.GZ. Requests for multiple ranges on these files return HTTP 400.
+
+For application updates, upload a signed file with a unique name. Verify the download before publishing the feed that points to it. Your updater handles signing and installation.
+
+The Worker reads `appcast.xml`, `appcast-*.xml`, `latest.yml` and `latest-*.yml` directly from storage on each request. Other filenames use normal caching.
 
 </details>
 
@@ -125,7 +126,12 @@ Sign the pathname and sorted query string including `exp` (expiry in Unix second
 | No public URL | Check that the custom domain is active on the correct Worker. |
 | 404 or 502 | Open the original file link. Check spelling, capitalization and the storage address. |
 | 403 on a photo | Try `test.txt` first. Media rules may block a direct visit. |
-| An older build | Check the feed name and use a new filename for each build. |
+| Old image or file | Use a new filename and update the link on your site. |
+| Demo missing | From the source folder, run `npm run demo` with Node.js 22 or 24. |
+
+## Development
+
+Run `npm test` to check the Worker locally. Run `npm run demo` after changing the Worker, sample files or template. Include the updated `dist/demo.html` in your changes.
 
 By [Slym B.](https://github.com/slymb) · [Bluesky](https://bsky.app/profile/slymb.fr) · [LinkedIn](https://linkedin.com/in/slym)
 

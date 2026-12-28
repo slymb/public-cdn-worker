@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import worker from '../worker.js';
 
 const publicEnv = { B2_ENDPOINT: 'https://storage.example.test/files' };
@@ -27,6 +28,57 @@ test('missing or unsupported origins are rejected', async t => {
   Object.assign(env, publicEnv, { ORIGIN_MODE: 'unknown' });
   assert.equal((await get('data.zip')).status, 502);
   assert.equal(origin.mock.callCount(), 0);
+});
+
+
+for (const [filename, type, dest] of [
+  ['blue-hour.jpg', 'image/jpeg', 'image'],
+  ['blue-hour.mp4', 'video/mp4', 'video'],
+  ['credits.txt', 'text/plain', ''],
+]) {
+  test('default delivery and cache preserve '+type, async t => {
+    const { get, origin, cache } = runtime(t, publicEnv);
+    const bytes = dest
+      ? await readFile(new URL('../demo/assets/'+filename, import.meta.url))
+      : Buffer.from('Sample text');
+    origin.mock.mockImplementation(async () => new Response(bytes, {headers:{'Content-Type':type}}));
+    for (let i=0; i<2; i++) {
+      const response = await get('media-files/'+filename, 'GET', {
+        'Sec-Fetch-Dest':dest || 'empty', 'Sec-Fetch-Site':'cross-site', Accept:type
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('Content-Type'), type);
+      assert.equal(response.headers.get('Cache-Control'), 'public, max-age=604800');
+      assert.equal(response.headers.get('Content-Disposition'), dest ? 'inline' : null);
+      assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+    }
+    assert.equal(cache.size, 1);
+    assert.equal(origin.mock.callCount(), 1);
+    assert.equal(origin.mock.calls[0].arguments[0], publicEnv.B2_ENDPOINT+'/media-files/'+filename);
+    if (dest !== 'image') assert.equal(origin.mock.calls[0].arguments[1].cf.image, undefined);
+  });
+}
+
+test('image transformations fall back to the original file', async t => {
+  const { get, origin } = runtime(t, { ...publicEnv, MAX_WIDTH:'720' });
+  origin.mock.mockImplementationOnce(async () => new Response(null, {status:502}));
+  origin.mock.mockImplementationOnce(async () => new Response('original', {headers:{'Content-Type':'image/jpeg'}}), 1);
+  const result = await get('lake-view.jpg', 'GET', {Accept:'image/webp'});
+  assert.equal(await result.text(), 'original');
+  assert.equal(origin.mock.calls[0].arguments[1].cf.image.width, 720);
+  assert.equal(origin.mock.calls[0].arguments[1].cf.image.format, 'webp');
+  assert.equal(origin.mock.calls[1].arguments[1].cf.image, undefined);
+});
+
+test('direct views use the optional viewer only when enabled for same-site visits', async t => {
+  const env = { ...publicEnv };
+  const { get, origin } = runtime(t, env);
+  origin.mock.mockImplementation(async () => new Response('clip', {headers:{'Content-Type':'video/mp4'}}));
+  const headers = { 'Sec-Fetch-Site':'same-site', 'Sec-Fetch-Dest':'document', Accept:'text/html' };
+  assert.equal(await (await get('film.mp4','GET', headers)).text(), 'clip');
+  env.USE_MEDIA_WRAPPER = 'true';
+  assert.match(await (await get('film.mp4','GET', headers)).text(), /<video /);
+  assert.equal(origin.mock.callCount(), 1);
 });
 
 test('caches only successful ZIP downloads', async t => {

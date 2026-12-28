@@ -14,7 +14,8 @@ QWEN.md
 node_modules/
 
 # Build
-dist/
+/dist/*
+!/dist/demo.html
 
 # macOS
 .DS_Store

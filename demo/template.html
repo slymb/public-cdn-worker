@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; media-src blob:; base-uri 'none'">
 <meta name="author" content="Slym B.">
 <title>Public CDN Worker</title>
 <!-- FONT_LICENSES -->
@@ -22,19 +22,24 @@ header p{font-size:14px;color:var(--muted)}
 section,details{min-width:0;background:var(--card);border:1px solid var(--line);border-radius:24px}
 .hero{position:relative;display:grid;justify-items:center;align-content:center;overflow:hidden;padding:32px 18px 26px;text-align:center;isolation:isolate}
 .hero:before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(var(--dot) .92px,transparent 1px) center top / 16px 16px;mask-image:linear-gradient(black 15%,#0007 55%,transparent 80%)}
+.preview{width:100%;margin-bottom:20px;display:grid;place-items:center}
+.preview img,.preview video{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:15px;box-shadow:0 10px 24px #101f541f}
+.hero:has(.preview:not([hidden])){padding:16px 16px 22px}
+#document{width:85%;max-width:245px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 24px #101f541f;padding:28px 20px;margin:0 0 25px;white-space:pre-wrap;text-align:left;overflow-wrap:anywhere;line-height:1.75;color:var(--ink)}
+#document::first-line{font-weight:700;color:var(--blue)}
 .icon{width:205px;max-width:90%;filter:drop-shadow(0 13px 10px #1834a31e);margin:-8px 0 19px}
-h2{font-size:35px;font-weight:580;font-variant-numeric:tabular-nums}
+h2{font-size:30px;font-weight:580;font-variant-numeric:tabular-nums}
 .hero p{margin-top:7px;color:var(--muted);font-size:13px}
 .right{display:flex;flex-direction:column;gap:18px;min-width:0}
 .panel{padding:24px;display:grid;gap:21px;flex:1}
 label,.label,summary{font-size:14px;font-weight:560}
 select,button{appearance:none;cursor:pointer;font:inherit;letter-spacing:inherit;color:inherit}
 .select{position:relative;min-width:0;flex:1;max-width:218px}
-select{font-size:13px;padding:0 40px 0 14px;border:1px solid var(--line);border-radius:13px;background:var(--card);height:44px;width:100%;font-weight:520}
+select{font-size:14px;padding:0 40px 0 14px;border:1px solid var(--line);border-radius:13px;background:var(--card);height:44px;width:100%;font-weight:520}
 .select svg{pointer-events:none;position:absolute;top:14px;right:14px;width:16px;height:16px}
 select:hover{border-color:var(--muted)}
 code{font:13px/1.55 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;letter-spacing:-.02em}
-#path{display:block;color:var(--muted);margin:7px 0 0;min-height:3.1em}
+#path{display:block;color:var(--ink);font-size:14px;margin:7px 0 0;min-height:3.1em}
 .action{margin-top:2px;align-self:end}
 button{border:0;display:flex;align-items:center;justify-content:center;gap:12px;height:46px;border-radius:14px;background:var(--ink);color:var(--card);font-weight:560;font-size:14px;width:100%;transition:background .16s,transform .15s}
 button:hover{background:var(--blue);color:white}button:active{transform:scale(.986)}
@@ -50,10 +55,16 @@ summary>svg{color:var(--muted)}
 details[open] summary>svg{transform:rotate(180deg)}
 #proof{border-top:1px solid var(--line);margin:0 24px;padding:14px 0 18px;display:grid;gap:6px;color:var(--muted)}
 #proof code{font-size:12px}
-[hidden]{display:none}
-@media(max-width:700px){main{width:min(440px,calc(100% - 32px));padding:30px 0}header{margin:0 0 19px;gap:6px}header p{font-size:13px}.grid{grid-template-columns:1fr}.grid,.right{gap:14px}.hero{padding:14px 14px 20px}.icon{width:145px;margin:0 0 7px}h2{font-size:29px}.panel{padding:20px;gap:17px}summary{padding:16px 20px}.hero p{margin-top:5px}}
-@media(max-width:430px){header{display:grid}.pair{display:grid;gap:7px}.select{max-width:none}}
-@media(min-width:701px) and (max-width:780px){.pair{display:grid;gap:7px}.select{max-width:none}}
+#proof p{font-size:13px;margin-top:3px}
+#path span{display:inline-block;max-width:100%;vertical-align:top}
+#type,#feed{min-width:0}
+#status{overflow-wrap:anywhere}
+details[data-error] summary span svg{display:none}
+button:disabled{opacity:.6;cursor:progress}
+[hidden]{display:none!important}
+@media(max-width:700px){.preview{max-width:280px;margin-bottom:12px}.hero:has(.preview:not([hidden])){padding:12px 12px 16px}#document{padding:17px;margin-bottom:13px}main{width:min(440px,calc(100% - 32px));padding:30px 0}header{margin:0 0 19px;gap:6px}header p{font-size:13px}.grid{grid-template-columns:1fr}.grid,.right{gap:14px}.hero{padding:14px 14px 20px}.icon{width:145px;margin:0 0 7px}h2{font-size:29px}.panel{padding:20px;gap:17px}summary{padding:16px 20px}.hero p{margin-top:5px}}
+@media(max-width:430px){header{display:grid}.pair{display:grid;grid-template-columns:1fr;gap:7px}.select{max-width:none}}
+@media(min-width:701px) and (max-width:780px){.pair{display:grid;grid-template-columns:1fr;gap:7px}.select{max-width:none}}
 @media(max-width:385px){.icon{width:122px}.panel{padding:17px}.pair select{font-size:14px}}
 @media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0b0b0d;--card:#161618;--line:#303035;--ink:#fafafa;--muted:#acacb6;--dot:#44444a;--blue:#669aff}button:hover{background:#245de5}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -85,7 +96,12 @@ footer .by{padding-right:13px;border-right:1px solid var(--line);margin-right:5p
 </div></div></header>
 <div class="grid">
 <section class="hero">
-<svg viewBox="0 0 230 185" class="icon" aria-hidden="true">
+<div class="preview" id="preview" hidden>
+<img id="photo" hidden alt="">
+<video id="film" hidden playsinline muted controls loop preload="metadata"></video>
+</div>
+<code id="document" hidden></code>
+<svg viewBox="0 0 230 185" hidden class="icon" id="folder" aria-hidden="true">
 <defs>
 <linearGradient id="back" x2="0" y2="1"><stop stop-color="#6fc5ff"/><stop offset="1" stop-color="#2358db"/></linearGradient>
 <linearGradient id="paper" x2=".15" y2=".95"><stop stop-color="#fff"/><stop offset="1" stop-color="#d8e3f7"/></linearGradient>
@@ -107,16 +123,23 @@ footer .by{padding-right:13px;border-right:1px solid var(--line);margin-right:5p
 <path d="M114 95v32m-14-13 14 14 14-14m-32 25h36" stroke="#144bc1" opacity=".37" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none" transform="translate(0 2)"/>
 <path d="M114 95v32m-14-13 14 14 14-14m-32 25h36" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
 </g></svg>
-<h2 aria-live="polite" id="version"></h2><p data-text="version">Version distribuée</p>
+<h2 id="caption"></h2><p id="format"></p>
 </section>
 <div class="right">
 <section class="panel">
-<div class="pair"><label data-text="feed" for="feed">Flux de mise à jour</label><div class="select"><select id="feed"><option>appcast-beta.xml</option><option>appcast.xml</option><option>latest-mac.yml</option><option>latest-linux-arm64.yml</option></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
-<div><div class="label" data-text="file">Fichier reçu</div><code id="path"></code></div>
-<div class="action"><button id="test-resume" type="button" aria-controls="proof"><span data-text="test">Tester la reprise</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></button></div>
+<div class="pair"><label data-text="type" for="type">Contenu</label><div class="select"><select id="type">
+<option value="image" data-text="image">Image</option>
+<option value="video" data-text="video">Vidéo</option>
+<option value="text" data-text="text">Document</option>
+<option value="zip" data-text="zip">Archive ZIP</option>
+<option value="domain" data-text="domain">Accès par domaine</option>
+<option value="update" data-text="update">Mise à jour</option></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+<div class="pair" id="feed-row" hidden><label data-text="feed" for="feed">Flux</label><div class="select"><select id="feed"><option>latest.yml</option><option>appcast.xml</option><option>appcast-beta.xml</option><option>latest-mac.yml</option><option>latest-linux-arm64.yml</option></select><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div></div>
+<div><div class="label" data-text="file">Adresse du fichier</div><code id="path"></code></div>
+<div class="action"><button id="test" type="button" aria-controls="proof"><span>Tester le cache</span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg></button></div>
 </section>
-<details><summary aria-label="Détails du téléchargement"><span><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="m7 11 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg><span role="status" id="status">Vérification…</span></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke-linejoin="round" stroke-linecap="round"/></svg></summary>
-<div id="proof"><code id="meta"></code><code id="resume"></code><p data-text="info">Stockage simulé. Les 512 derniers octets sont comparés au fichier complet.</p></div></details>
+<details><summary aria-label="Détails"><span><svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="9"/><path d="m7 11 3 3 5-6" stroke-linecap="round" stroke-linejoin="round"/></svg><span role="status" id="status">Vérification…</span></span><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m5 8 5 5 5-5" stroke-linejoin="round" stroke-linecap="round"/></svg></summary>
+<div id="proof"><code id="meta"></code><code id="second"></code><p id="info"></p></div></details>
 </div></div>
 <footer><span class="by"><span data-text="by">Par</span> <b>Slym B.</b></span>
 <a href="https://github.com/slymb" target="_blank" rel="noopener noreferrer" data-network="GitHub"><svg fill="currentColor" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>GitHub</title><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></a>
@@ -127,114 +150,210 @@ footer .by{padding-right:13px;border-right:1px solid var(--line);margin-right:5p
 <script type="module">
 const el=id=>document.getElementById(id);
 const version = 'CURRENT_VERSION';
-let file, lastPath;
-const bucket = new Map(), pending=[];
-const caches = {default:{
+const messages = {
+  fr: {
+    demo:'Démo locale', type:'Contenu', file:'Adresse du fichier', feed:'Flux',
+    image:'Image', video:'Vidéo', text:'Document', zip:'Archive ZIP', domain:'Accès par domaine', update:'Mise à jour',
+    landscape:'L’heure bleue', description:'Le soleil se reflète dans un lac entre les montagnes.',
+    cache:'Tester le cache', resume:'Tester la reprise', restrict:'Tester un autre site', refresh:'Relire le flux',
+    ready:'Fichier disponible', cached:'Copie en cache utilisée', resumed:'Reprise vérifiée',
+    blocked:'Autre site bloqué', fresh:'Flux relu sans cache', error:'Échec du test', checking:'Vérification…',
+    cacheInfo:'Le second chargement utilise la copie en cache. Le stockage simulé n’est lu qu’une fois.',
+    resumeInfo:'La seconde requête récupère la fin du fichier. Les octets reçus correspondent à l’original.',
+    restrictInfo:'Le premier site est autorisé à afficher l’image. Le second reçoit une erreur 404, même si l’image est en cache.',
+    refreshInfo:'Le Worker relit le flux à chaque demande, sans utiliser le cache.',
+    local:'Les fichiers et le cache sont locaux. Aucune requête externe.',
+    first:'Premier accès', second:'Second accès', language:'Langue', details:'Détails du test',
+    by:'Par', support:'Soutenir', on:'sur', size:'Ko', archive:'Téléchargement', note:'Fichier texte', release:'Version'
+  },
+  en: {
+    demo:'Local demo', type:'Content', file:'File URL', feed:'Feed',
+    image:'Image', video:'Video', text:'Document', zip:'ZIP archive', domain:'Domain access', update:'App update',
+    landscape:'Blue hour', description:'Sunlight reflects on a lake between mountains.',
+    cache:'Test the cache', resume:'Test download resume', restrict:'Test another site', refresh:'Reload feed',
+    ready:'File available', cached:'File served from cache', resumed:'Download resumed',
+    blocked:'Other site blocked', fresh:'Feed read without cache', error:'Test failed', checking:'Checking…',
+    cacheInfo:'The second request uses the cached copy. Simulated storage is read only once.',
+    resumeInfo:'The second request retrieves the end of the file. The bytes match the original.',
+    restrictInfo:'The first site can display the image. The other receives a 404, even with the image in cache.',
+    refreshInfo:'The Worker reads the feed from storage on every request without using the cache.',
+    local:'Files and cache are local. No external requests.',
+    first:'First request', second:'Second request', language:'Language', details:'Test details',
+    by:'By', support:'Support', on:'on', size:'KB', archive:'Download', note:'Text file', release:'Version'
+  }
+};
+
+const decode = data => Uint8Array.from(atob(data), c => c.charCodeAt(0));
+const encode = value => new TextEncoder().encode(value);
+const photo = { path:'/images/blue-hour.jpg', type:'image/jpeg', bytes:decode('IMAGE_SAMPLE') };
+const samples = {
+  image:photo, domain:photo,
+  video:{ path:'/videos/blue-hour.mp4', type:'video/mp4', bytes:decode('VIDEO_SAMPLE') },
+  text:{ path:'/docs/credits.txt', type:'text/plain', bytes:encode('Blue hour\n\nPublic CDN Worker\nSlym B.\n\nJPEG · 960 × 640\nMP4  · 576 × 384') },
+  zip:{ path:'/downloads/blue-hour.zip', type:'application/zip', bytes:decode('ZIP_SAMPLE') }
+};
+function updateFeed(name) {
+  const zip = '/downloads/example-'+version+'.zip';
+  const xml = name.endsWith('.xml');
+  const content = xml
+    ? '<rss><channel><item><enclosure url="https://cdn.example.test'+zip+'"/></item></channel></rss>'
+    : 'version: '+version+'\npath: '+zip;
+  return { path:'/updates/'+name, type:xml?'application/xml':'application/yaml', bytes:encode(content) };
+}
+
+// Each selection starts with an empty in-memory cache and a single local file.
+const bucket = new Map();
+let sample, reads, hits;
+const caches = { default:{
   async match(request) {
     const hit = bucket.get(request.url);
-    if (!hit) return;
-    lastPath = hit.path;
-    return hit.response.clone();
+    if (hit) hits++;
+    return hit?.clone();
   },
-  async put(request, response) {
-    bucket.set(request.url, {path:lastPath, response});
-  }
+  async put(request, response) { bucket.set(request.url, response); }
 }};
-const bytes=Uint8Array.from({length:1024},(_,i)=>i%251);
-const fetch=async (target,options)=>{
-  const path=new URL(target).pathname;
-  lastPath=path;
-  if(path==='/'+el('feed').value){
-    return new Response(path.endsWith('.xml')?'<rss><channel><item><enclosure url="https://cdn.example.test'+file+'"/></item></channel></rss>':'version: '+version+'\npath: '+file);
+const fetch = async (target, options) => {
+  reads++;
+  if (target !== 'https://storage.example.test'+sample.path) return new Response(null,{status:404});
+  const headers = new Headers({'Content-Type':sample.type});
+  const range = options.headers?.get('Range');
+  if (range) {
+    const start = sample.bytes.length - 512;
+    if (range !== 'bytes='+start+'-') return new Response(null,{status:416});
+    headers.set('Content-Range','bytes '+start+'-'+(sample.bytes.length-1)+'/'+sample.bytes.length);
+    return new Response(sample.bytes.slice(start), {status:206, headers});
   }
-  if(path!==file)return new Response(null,{status:404});
-  if(options.headers.get('Range')==='bytes=512-')return new Response(bytes.slice(512),{status:206,headers:{'Content-Range':'bytes 512-1023/1024'}});
-  return new Response(bytes);
+  return new Response(sample.bytes, {headers});
 };
 
 WORKER_CODE
-const request=(path,headers={})=>worker.fetch(new Request('https://cdn.example.test'+path,{headers}),{B2_ENDPOINT:'https://bucket.example.test',CDN_PREFIX:'/app'},{waitUntil:p=>pending.push(p)});
-const messages = {
-  fr: {
-    demo: 'Démo locale', version: 'Version distribuée', feed: 'Flux de mise à jour',
-    file: 'Fichier reçu', test: 'Tester la reprise', ready: 'Fichier disponible',
-    details: 'Détails du téléchargement', checking: 'Vérification…', done: 'Téléchargement vérifié',
-    info: 'Stockage simulé. Les 512 derniers octets sont comparés au fichier complet.',
-    manifest: 'Flux', range: 'Reprise', by: 'Par', support: 'Soutenir', on: 'sur',
-    language: 'Langue', stale: 'Flux périmé', path: 'Chemin incorrect', invalid: 'Reprise incorrecte',
-    error: 'Échec de la vérification'
-  },
-  en: {
-    demo: 'Local demo', version: 'Served version', feed: 'Update feed',
-    file: 'Received file', test: 'Test download resume', ready: 'File available',
-    details: 'Download details', checking: 'Checking…', done: 'Download verified',
-    info: 'Simulated storage. The last 512 bytes are checked against the complete file.',
-    manifest: 'Feed', range: 'Resume', by: 'By', support: 'Support', on: 'on',
-    language: 'Language', stale: 'Outdated feed', path: 'Unexpected file path', invalid: 'Resume failed',
-    error: 'Verification failed'
-  }
-};
-let result = { status:'checking' };
-const languages = document.querySelectorAll('[data-lang]');
+
+const actions = {image:'cache', video:'cache', text:'cache', zip:'resume', domain:'restrict', update:'refresh'};
+const outcomes = {cache:'cached', resume:'resumed', restrict:'blocked', refresh:'fresh'};
+const details = document.querySelector('details');
+let result = {status:'checking'};
+let kind, action, mediaUrl;
+const language = () => messages[document.documentElement.lang];
 function render() {
-  const m = messages[document.documentElement.lang];
+  const m = language();
   for (const node of document.querySelectorAll('[data-text]')) node.textContent = m[node.dataset.text];
-  for (const button of languages) button.setAttribute('aria-pressed',String(button.dataset.lang === document.documentElement.lang));
+  for (const node of document.querySelectorAll('[data-lang]')) node.setAttribute('aria-pressed',String(node.dataset.lang === document.documentElement.lang));
   for (const link of document.querySelectorAll('[data-network]')) link.setAttribute('aria-label','Slym B. '+m.on+' '+link.dataset.network);
   el('support').setAttribute('aria-label',m.support+' Slym B. '+m.on+' Buy Me a Coffee');
   el('languages').setAttribute('aria-label',m.language);
-  document.querySelector('summary').setAttribute('aria-label',m.details);
+  el('photo').alt = m.description;
+  el('film').setAttribute('aria-label',m.description);
+  el('caption').textContent = kind === 'update' ? m.release+' '+version : kind === 'zip' ? m.archive : kind === 'text' ? m.note : m.landscape;
+  const format = {image:'JPEG', domain:'JPEG', video:'MP4', text:'TXT', zip:'ZIP', update:el('feed').value.endsWith('.xml')?'XML':'YAML'};
+  el('format').textContent = format[kind]+' · '+(sample.bytes.length<1024 ? sample.bytes.length+(document.documentElement.lang==='fr'?' o':' B') : Math.round(sample.bytes.length/1024)+' '+m.size);
+  el('test').querySelector('span').textContent = m[action];
   el('status').textContent = m[result.status];
-  el('meta').textContent = result.meta ? m.manifest + result.meta : '';
-  el('resume').textContent = result.range ? m.range + result.range : '';
-  document.querySelector('#proof p').hidden = result.status !== 'done';
-  document.querySelector('summary svg').style.display = ['ready','done'].includes(result.status) ? '' : 'none';
+  details.toggleAttribute('data-error',result.status==='error');
+  document.querySelector('summary').setAttribute('aria-label',m.details+' · '+m[result.status]);
+  el('meta').textContent = result.first ? m.first+' · '+result.first : '';
+  el('second').textContent = result.second ? m.second+' · '+result.second : '';
+  el('info').textContent = result.second ? m[action+'Info'] : m.local;
 }
 function setLanguage() {
   const hash = location.hash.slice(1);
-  document.documentElement.lang = ['fr','en'].includes(hash) ? hash :
-    (navigator.language.startsWith('fr') ? 'fr' : 'en');
-  render();
+  document.documentElement.lang = ['fr','en'].includes(hash) ? hash : navigator.language.startsWith('fr') ? 'fr' : 'en';
+  if (sample) render();
 }
-for (const button of languages) button.onclick = () => {
-  location.hash = button.dataset.lang;
-};
-addEventListener('hashchange', setLanguage);
+for (const button of document.querySelectorAll('[data-lang]')) button.onclick = () => { location.hash = button.dataset.lang; };
+addEventListener('hashchange',setLanguage);
 setLanguage();
 
-async function run(resume = false){
- const feed=el('feed');
- try{
-  result = {status:'checking'};
-  render();
-  el('path').textContent=el('version').textContent=el('meta').textContent=el('resume').textContent='';
-  const linux=feed.value.includes('linux');
-  file='/app-beta/My-App-'+version+'-arm64-'+(linux?'linux.zip':'mac.zip');
-  const r=await request('/app/'+feed.value), content=await r.text();
-  const link=feed.value.endsWith('.xml')?new URL(new DOMParser().parseFromString(content,'application/xml').querySelector('enclosure').getAttribute('url')).pathname:content.split('path: ')[1];
-  if(link!==file||r.headers.get('Cache-Control')!=='no-store')throw Error('stale');
-  const full=await request(link);
-  await Promise.all(pending.splice(0));
-  if(lastPath!==file||full.status!==200)throw Error('path');
-  el('version').textContent=version;
-  el('path').textContent=lastPath;
-  const meta=' · HTTP '+r.status+' · no-store';
-  if(resume){
-    const partial=await request(link,{Range:'bytes=512-'});
-    const all=new Uint8Array(await full.arrayBuffer()),tail=new Uint8Array(await partial.arrayBuffer());
-    if(partial.status!==206||all.length!==1024||tail.length!==512||!tail.every((v,i)=>v===all[512+i])) throw Error('invalid');
-    result = {status:'done', meta, range:' · HTTP 206 · '+partial.headers.get('Content-Range')};
-  }else{
-    result = {status:'ready', meta};
-  }
- }catch(e){
-  result = {status:['stale','path','invalid'].includes(e.message) ? e.message : 'error'};
- }
- render();
+async function request(headers={}) {
+  const env = {B2_ENDPOINT:'https://storage.example.test'};
+  if (kind === 'domain') env.ALLOWED_DOMAINS = 'example.test';
+  // Browser Request objects discard a supplied Referer. Model the incoming headers locally.
+  const req = {url:'https://cdn.example.test'+sample.path, method:'GET',
+    headers:new Headers({Referer:'https://example.test/', ...headers})};
+  const pending = [];
+  const response = await worker.fetch(req,env,{waitUntil:p=>pending.push(p)});
+  await Promise.all(pending);
+  return response;
 }
-let queue=run();
-el('test-resume').onclick=()=>{
-  queue=queue.then(()=>run(true)).then(()=>{document.querySelector('details').open=true});
-};
-el('feed').onchange=()=>{queue=queue.then(()=>run())};
+function check(condition) {
+  if (!condition) throw new Error('Unexpected demo response');
+}
+async function verifyBytes(response, start=0) {
+  const data = new Uint8Array(await response.arrayBuffer());
+  check(data.length===sample.bytes.length-start && data.every((value,i)=>value===sample.bytes[start+i]));
+  return data;
+}
+function resetPreview() {
+  el('film').pause();
+  el('film').removeAttribute('src');
+  el('film').load();
+  el('photo').removeAttribute('src');
+  if (mediaUrl) URL.revokeObjectURL(mediaUrl);
+  for (const id of ['preview','photo','film','document','folder']) el(id).toggleAttribute('hidden',true);
+}
+function display(data) {
+  if (kind==='image'||kind==='domain'||kind==='video') {
+    mediaUrl = URL.createObjectURL(new Blob([data],{type:sample.type}));
+    const target = kind==='video' ? el('film') : el('photo');
+    target.src = mediaUrl;
+    target.hidden = el('preview').hidden = false;
+  } else if (kind==='text') {
+    el('document').textContent = new TextDecoder().decode(data);
+    el('document').hidden = false;
+  } else {
+    el('folder').removeAttribute('hidden');
+  }
+}
+async function run(test=false) {
+  for (const id of ['type','feed','test']) el(id).disabled = true;
+  try {
+    kind = el('type').value;
+    action = actions[kind];
+    sample = kind==='update' ? updateFeed(el('feed').value) : samples[kind];
+    el('feed-row').hidden = kind!=='update';
+    const path = document.createElement('span');
+    path.textContent = sample.path;
+    el('path').replaceChildren('https://cdn.example.test',path);
+    if (!test) {
+      resetPreview();
+      details.open = false;
+    }
+    bucket.clear();
+    reads = hits = 0;
+    result = {status:'checking'};
+    render();
+    const first = await request();
+    check(first.status===200 && reads===1 && first.headers.get('Content-Type')===sample.type);
+    const data = await verifyBytes(first);
+    if (!test || (el('preview').hidden && el('document').hidden && el('folder').hasAttribute('hidden'))) display(data);
+    result = {status:'ready', first:'HTTP 200 · '+sample.type};
+    if (test) {
+      const start = Math.max(0, data.length-512);
+      const headers = action==='resume' ? {Range:'bytes='+start+'-'} : action==='restrict' ? {Referer:'https://other.test/'} : {};
+      const next = await request(headers);
+      if (action==='restrict') {
+        check(next.status===404 && reads===1 && hits===0);
+      } else if (action==='resume') {
+        check(next.status===206 && next.headers.get('Content-Range')==='bytes '+start+'-'+(data.length-1)+'/'+data.length);
+        await verifyBytes(next,start);
+      } else {
+        check(next.status===200);
+        await verifyBytes(next);
+        if (action==='cache') check(reads===1 && hits===1);
+        else check(reads===2 && hits===0 && next.headers.get('Cache-Control')==='no-store');
+      }
+      result.status = outcomes[action];
+      result.second = 'HTTP '+next.status+({cache:' · cache',refresh:' · no-store',resume:' · '+(data.length-start)+(document.documentElement.lang==='fr'?' octets':' bytes'),restrict:''})[action];
+      details.open = true;
+    }
+  } catch (error) {
+    result = {status:'error'};
+    console.error(error);
+  } finally {
+    render();
+    for (const id of ['type','feed','test']) el(id).disabled = false;
+  }
+}
+el('type').onchange = el('feed').onchange = () => run();
+el('test').onclick = () => run(true);
+run();
 </script></body></html>
